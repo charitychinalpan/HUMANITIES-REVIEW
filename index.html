@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>G8 Humanities Review Partner</title>
-<meta name="claude:search" content="A Grade 8 Humanities (Bible) review game with fill-in-the-blanks, drag-and-drop matching, tabernacle labeling, offerings, multiple choice, a gratitude survey and picture guessing. Students enter name and section, can retake it unlimited times, and scores are saved for the teacher.">
+<meta name="description" content="A Grade 8 Humanities (Bible) review game with fill-in-the-blanks, drag-and-drop matching, tabernacle labeling, offerings, multiple choice, a gratitude survey and picture guessing. Students enter name and section, can retake it unlimited times, and scores are saved for the teacher.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#fdf8ee;--card:#fff;--tx:#2a2118;--mut:#7a6b57;--ac:#c2571a;--ok:#2e8b57;--bad:#c0392b;--bd:#e3d6bd;--chip:#ffe9b8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -20,6 +20,7 @@ input,select{background:var(--bg);border:1px solid var(--bd);border-radius:8px;p
 input[type=text]{width:9em}
 .btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font-weight:600;margin:6px 6px 0 0}
 .btn.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}.btn:disabled{opacity:.4}
+.tc{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:10px;z-index:5;background:var(--card);color:var(--mut);border:1px solid var(--bd);border-radius:8px;padding:4px 10px;font-size:.8rem;cursor:pointer}
 .chip{display:inline-block;background:var(--chip);border:1px solid var(--bd);border-radius:20px;padding:5px 12px;margin:4px;cursor:grab;user-select:none;touch-action:manipulation}
 .chip.sel{outline:3px solid var(--ac)}.chip.lock{cursor:default;background:var(--ok);color:#fff}
 .pool{min-height:44px;border:2px dashed var(--bd);border-radius:10px;padding:4px;margin:10px 0}
@@ -41,7 +42,8 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--bd
 <script>
 const $=(s,r=document)=>r.querySelector(s),sh=a=>[...a].sort(()=>Math.random()-.5);
 const norm=s=>(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-let S={},P={},step=0,db=null;
+const ENDPOINT="PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+let S={},P={},step=0,TU=false,TC=null;
 const ch=(v,t,k)=>`<span class="chip" draggable="true" data-v="${v}"${k?` data-key="${k}" data-kind="chip"`:""}>${t}</span>`;
 const pool=a=>`<div class="pool">${sh(a).join("")}</div>`;
 const slot=(k,ans)=>`<div class="slot" data-single data-key="${k}" data-kind="slot" data-ans="${ans}"></div>`;
@@ -77,7 +79,7 @@ ${pool([ch("bronze","Bronze Altar"),ch("laver","Laver"),ch("incense","Altar of I
 ()=>["Offerings and their purposes 🐑",`<p>Match each offering to its purpose.</p>
 <div class="row">Burnt Offering ${slot("o1","burnt")}</div><div class="row">Meat (Grain) Offering ${slot("o2","meat")}</div><div class="row">Peace / Fellowship Offering ${slot("o3","peace")}</div><div class="row">Sin Offering ${slot("o4","sin")}</div><div class="row">Trespass Offering ${slot("o5","tres")}</div>
 ${pool([ch("burnt","Worship God"),ch("meat","Support the priests with the first fruits of crops"),ch("peace","Thank God and make a vow"),ch("sin","Confess sin and seek forgiveness"),ch("tres","Seek forgiveness for sins related to the Lord’s holy things")])}`],
-()=>["Offering gifts 🎁",`<p>Drag each gift into an offering it can be used for. <b>Each gift is used only once</b>,.</p>
+()=>["Offering gifts 🎁",`<div data-allgifts></div><p>Drag <b>all 11 gifts</b> into an offering they can be used for. <b>Each gift is used only once</b>. If any are still unplaced when you press Check, you get a second attempt (worth 0.90).</p>
 <div class="row"><b>Burnt</b><div class="slot" data-multi data-ans="bull ram goat dove pigeon"></div></div><div class="row"><b>Meat (Grain)</b><div class="slot" data-multi data-ans="grain flour bread"></div></div><div class="row"><b>Peace</b><div class="slot" data-multi data-ans="cattle sheep goat"></div></div><div class="row"><b>Sin</b><div class="slot" data-multi data-ans="bull goat lamb dove pigeon flour"></div></div><div class="row"><b>Trespass</b><div class="slot" data-multi data-ans="ram"></div></div>
 ${pool(["Bull","Ram","Cattle","Sheep","Goat","Lamb","Dove","Pigeon","Grain","Flour","Bread"].map((t,i)=>ch(t.toLowerCase(),t,"gf"+i)))}`],
 ()=>["Priests & complaints 🙋",`<p>Who was the first high priest? ${blank("h1","aaron",8)}<br>Who was the second high priest after him? ${blank("h2","eleazar",8)}</p><hr style="border-color:var(--bd)"><p><b>How did God respond?</b></p>
@@ -99,27 +101,28 @@ function dnd(root){let sel=null;
 function check(sec,full){
  const msg=$(".msg",sec);
  if(full&&[...sec.querySelectorAll(".slot[data-multi]")].some(x=>!x.querySelector(".chip"))){msg.textContent="Every offering needs at least one gift. Look for the empty box!";return}
- let tried=0,bad=0;
+ let tried=0,bad=0,miss=0;
  sec.querySelectorAll("[data-key]").forEach(e=>{const k=e.dataset.key;if(S[k]&&S[k].done)return;let ok,kd=e.dataset.kind,chip;
   if(kd==="text"){const v=norm(e.value);if(!v)return;ok=e.dataset.ans.split("|").some(a=>norm(a)===v)}
   else if(kd==="slot"){chip=e.querySelector(".chip");if(!chip)return;ok=chip.dataset.v===e.dataset.ans}
-  else if(kd==="chip"){const b=e.closest(".slot");if(!b)return;ok=b.dataset.ans.split(" ").includes(e.dataset.v);chip=e}
+  else if(kd==="chip"){const b=e.closest(".slot");if(!b){if(sec.querySelector("[data-allgifts]")&&S[k]!==undefined||sec.querySelector("[data-allgifts]")){const s=S[k]=S[k]||{tries:0,pts:0,done:false};s.tries++;miss++}return}ok=b.dataset.ans.split(" ").includes(e.dataset.v);chip=e}
   else{const r=e.querySelector("input:checked");if(!r)return;ok=r.value===e.dataset.ans}
   const s=S[k]=S[k]||{tries:0,pts:0,done:false};s.tries++;tried++;
   if(ok){s.done=true;s.pts=s.tries===1?1:0.9;e.classList.remove("bad");e.classList.add("ok");if(kd==="text"||kd==="mcq")e.querySelectorAll("input").forEach(i=>i.disabled=true);if(chip){chip.classList.add("lock");chip.draggable=false}}
   else{bad++;e.classList.add("bad");if(chip){const c=chip,par=c.parentNode;setTimeout(()=>{if(c.parentNode===par)$(".pool",sec).appendChild(c);e.classList.remove("bad")},900)}}});
- msg.textContent=!tried?"Nothing to check yet. Answer something first!":bad?`${tried-bad} right, ${bad} wrong. Fix the red ones and check again (retries are worth 0.10 less).`:"All of those are right! 🔥 Hit Next.";}
+ msg.textContent=miss?`${miss} gift${miss>1?"s are":" is"} still not placed. Place all of them, then check again (second attempt = 0.90).`+(tried?` Of the ones you placed, ${tried-bad} are right.`:""):!tried?"Nothing to check yet. Answer something first!":bad?`${tried-bad} right, ${bad} wrong. Fix the red ones and check again (retries are worth 0.10 less).`:"All of those are right! 🔥 Hit Next.";
+ if(sec.querySelector("[data-allgifts]")&&(bad||miss)){const K={bull:"Burnt",ram:"Trespass",cattle:"Peace",sheep:"Peace",goat:"Peace",lamb:"Sin",dove:"Burnt",pigeon:"Burnt",grain:"Meat (Grain)",flour:"Meat (Grain)",bread:"Meat (Grain)"};const L=[...sec.querySelectorAll("[data-kind=chip]")].filter(e=>{const s=S[e.dataset.key];return s&&!s.done&&s.tries>=2});if(L.length){sec.dataset.shown=1;msg.textContent+=" 📖 Here is one correct way: "+L.map(e=>e.textContent+" → "+K[e.dataset.v]).join(", ")+". Now place them yourself and press Check again (0.90 each), or tap Next to move on.";}}}
 function render(){const a=$("#app");
- if(location.hash==="#teacher")return teacher(a);
- if(step===-1){a.innerHTML=`<div class="card"><h1>G8 Humanities Review 📚</h1><p id="intro" style="font-size:1.2rem;font-weight:600"></p><p class="mut">🎯 Mastery mode: you need every answer in a step right before you can move on. Stuck? Tap the 🆘 button for a hint, then the answer, then try again.</p><p class="mut">You can take this as many times as you want. Your first correct try gets 1 point; a correct answer on a second (or later) try gets 0.90.</p><div class="row">Name: <input id="nm" type="text" style="width:14em" placeholder="Full name"> Section: <select id="sc"><option value="">Choose…</option>${["8A","8B","8C","8D","8E","8F"].map(x=>`<option>${x}</option>`).join("")}</select></div><button class="btn" id="go" disabled>Let’s go! 💪</button></div>`;
+ if(location.hash==="#teacher")return TU?teacher(a):login(a);
+ if(step===-1){a.innerHTML=`<button class="tc" id="tc">🔒 Teacher</button><div class="card"><h1>G8 Humanities Review 📚</h1><p id="intro" style="font-size:1.2rem;font-weight:600"></p><p class="mut">🎯 Mastery mode: you need every answer in a step right before you can move on. Stuck? Tap the 🆘 button for a hint, then the answer, then try again.</p><p class="mut">You can take this as many times as you want. Your first correct try gets 1 point; a correct answer on a second (or later) try gets 0.90.</p><div class="row">Name: <input id="nm" type="text" style="width:14em" placeholder="Full name"> Section: <select id="sc"><option value="">Choose…</option>${["8A","8B","8C","8D","8E","8F"].map(x=>`<option>${x}</option>`).join("")}</select></div><button class="btn" id="go" disabled>Let’s go! 💪</button></div>`;
   const t="Wazupppp bro, im your review partner, better do it properly or else 😤";let i=0;const iv=setInterval(()=>{const el=$("#intro");if(!el||i>t.length){clearInterval(iv);return}el.textContent=t.slice(0,i++)},28);
   const up=()=>$("#go").disabled=!($("#nm").value.trim()&&$("#sc").value);$("#nm").oninput=up;$("#sc").onchange=up;
-  $("#go").onclick=()=>{P={name:$("#nm").value.trim(),sec:$("#sc").value};S={};step=0;render()};return}
+  $("#tc").onclick=()=>{location.hash="#teacher"};$("#go").onclick=()=>{P={name:$("#nm").value.trim(),sec:$("#sc").value};S={};step=0;render()};return}
  if(step>=SEC.length)return finish(a);
  const [title,html,mode]=SEC[step](),body=Array.isArray(html)?html.join(""):html;
  a.innerHTML=`<div class="mut">${P.name} · ${P.sec} · Step ${step+1} of ${SEC.length}</div><div class="card"><h2>${title}</h2><div id="sec">${body}</div>${mode===2?"":`<button class="btn" id="chk">Check ✔</button><button class="btn alt" id="hp">I’m stuck / I don’t know 🆘</button>`}<button class="btn alt" id="nx">${step===SEC.length-1?"Finish 🏁":"Next ➜"}</button><div class="msg"></div></div>`;
  const sec=$("#sec").parentNode;dnd(sec);
- const gate=()=>{if(mode!==2)$("#nx").disabled=[...sec.querySelectorAll("[data-key]")].some(e=>!(S[e.dataset.key]&&S[e.dataset.key].done))};
+ const gate=()=>{if(mode!==2)$("#nx").disabled=!sec.dataset.shown&&[...sec.querySelectorAll("[data-key]")].some(e=>!(S[e.dataset.key]&&S[e.dataset.key].done))};
  if(mode!==2){$("#chk").onclick=()=>{check(sec,mode===1);gate()};$("#hp").onclick=()=>{$(".msg",sec).textContent="💡 Hint: "+HN[step][0]+" (A correct try after a hint is worth 0.90.)";
   sec.querySelectorAll("[data-key]").forEach(e=>{const k=e.dataset.key;if(S[k]&&S[k].done)return;const s=S[k]=S[k]||{tries:0,pts:0,done:false};s.tries=Math.max(s.tries,1)});
   const tx=[...sec.querySelectorAll("[data-kind=text]")].filter(e=>!(S[e.dataset.key]&&S[e.dataset.key].done));
@@ -127,20 +130,30 @@ function render(){const a=$("#app");
  sec.querySelectorAll("input[type=text]").forEach(i=>i.oninput=()=>i.classList.remove("bad"));
  sec.querySelectorAll(".sq").forEach(q=>q.querySelectorAll("button").forEach(b=>b.onclick=()=>{const i=+q.dataset.i,v=$(".sv",q);v.style.display="block";v.textContent=SV[i][+b.dataset.a];}));
  $("#nx").onclick=()=>{step++;render();scrollTo(0,0)};}
-async function finish(a){const max=document.querySelectorAll("[data-key]").length||45;
- const tot=Object.values(S).reduce((x,s)=>x+s.pts,0);const sc=Math.round(tot*100)/100;const MAX=45;
+const post=async(o)=>{const r=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o)});return r.json()};
+const ready=()=>ENDPOINT&&ENDPOINT.indexOf("PASTE_")<0;
+async function finish(a){const MAX=45;
+ const tot=Object.values(S).reduce((x,s)=>x+s.pts,0);const sc=Math.round(tot*100)/100;
  const pct=sc/MAX,m=pct>=.9?"Okay okay, you did it properly. I’m proud, bro. 🏆":pct>=.7?"Not bad! A little more review and you’re golden. ⭐":"Hmm. Take it again, bro. I know you can do better. 💪";
  a.innerHTML=`<div class="card"><h1>${sc} / ${MAX}</h1><p><b>${P.name}</b> · ${P.sec}</p><p>${m}</p><p id="sv" class="mut">Saving your score…</p><button class="btn" id="re">Take it again 🔁</button></div>`;
  $("#re").onclick=()=>{step=-1;S={};render()};
- const rec={name:P.name,section:P.sec,score:sc,max:MAX,at:new Date().toISOString()};let ok=false;
- try{if(!db&&window.claude)db=await claude.use("db");if(db){const u=await claude.use("user"),ref=db.doc("scores/"+await u.id()),cur=await ref.get(),old=cur.exists?cur.data():{};await ref.set({name:P.name,section:P.sec,attempts:(old.attempts||[]).concat([{section:P.sec,score:sc,max:MAX,at:rec.at}])});ok=true}}catch(e){}
+ const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:P.name,section:P.sec,score:sc,max:MAX};let ok=false;
+ if(ready()){try{ok=!!(await post(rec)).ok}catch(e){try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(rec)});ok=true}catch(e2){}}}
  $("#sv").textContent=ok?"✅ Your score was sent to your teacher.":`⚠️ Couldn’t send your score automatically. Screenshot this page and show your teacher: ${P.name}, ${P.sec}, ${sc}/${MAX}, ${new Date().toLocaleString()}.`;}
-async function teacher(a){a.innerHTML=`<div class="card"><h2>Teacher scores</h2><p class="mut" id="tm">Loading…</p><div class="wrap" id="tb"></div></div>`;
- try{const d=db||(db=await claude.use("db"));const sn=await d.collection("scores").get();const rows=sn.docs.flatMap(x=>{const o=x.data();return(o.attempts||[]).map(t=>({...t,name:o.name}))}).sort((x,y)=>(x.section+x.name).localeCompare(y.section+y.name)||x.at.localeCompare(y.at));
-  $("#tm").textContent=rows.length+" attempts (every attempt is listed; sorted by section then name).";
-  const t=document.createElement("table");t.innerHTML="<tr><th>Section</th><th>Name</th><th>Score</th><th>When</th></tr>";
-  rows.forEach(r=>{const tr=t.insertRow();[r.section,r.name,r.score+" / "+r.max,new Date(r.at).toLocaleString()].forEach(v=>tr.insertCell().textContent=v)});$("#tb").appendChild(t);}
- catch(e){$("#tm").textContent="Couldn’t load scores. Open this page while signed in as the owner."}}
+function login(a){a.innerHTML=`<div class="card"><h2>🔒 Teacher only</h2><div class="row">Username <input id="tu" type="text" autocomplete="username"></div><div class="row">Passcode <input id="tp" type="password" autocomplete="current-password"></div><button class="btn" id="tl">Log in</button><button class="btn alt" id="tb2">Back</button><div class="msg"></div></div>`;
+ $("#tb2").onclick=()=>{location.hash=""};
+ $("#tl").onclick=async()=>{const m=$(".msg");if(!ready()){m.textContent="The score sheet isn’t connected yet (ENDPOINT is not set).";return}m.textContent="Checking…";
+  try{const c={u:$("#tu").value.trim(),p:$("#tp").value};const j=await post({action:"scores",...c});if(j.ok){TU=true;TC=c;teacher(a,j.rows)}else m.textContent="Wrong username or passcode."}catch(e){m.textContent="Couldn’t reach the score sheet. Check your internet and the ENDPOINT link."}}}
+async function teacher(a,rows0){a.innerHTML=`<div class="card"><h2>Teacher scores</h2><button class="btn alt" id="tb3">Back</button><button class="btn alt" id="tr">Refresh 🔄</button><p class="mut" id="tm">Loading scores…</p><h3>Per student</h3><div class="wrap" id="sm"></div><h3>All attempts</h3><div class="wrap" id="tb"></div></div>`;
+ $("#tb3").onclick=()=>{location.hash=""};$("#tr").onclick=()=>teacher(a);
+ const tbl=(h,rows)=>{const t=document.createElement("table");const r0=t.insertRow();h.forEach(x=>{const c=document.createElement("th");c.textContent=x;r0.appendChild(c)});rows.forEach(r=>{const tr=t.insertRow();r.forEach(v=>tr.insertCell().textContent=v)});return t};
+ try{let rows=rows0;if(!rows){const j=await post({action:"scores",...TC});if(!j.ok)throw 0;rows=j.rows}
+  rows=rows.map(r=>({...r,score:+r.score,max:+r.max||45})).sort((x,y)=>(x.section+x.name).localeCompare(y.section+y.name)||String(x.at).localeCompare(String(y.at)));
+  const g={};rows.forEach(r=>{const k=r.section+"|"+r.name.toLowerCase();(g[k]=g[k]||[]).push(r)});const ks=Object.keys(g);
+  $("#tm").textContent=ks.length+" students, "+rows.length+" attempts.";
+  $("#sm").appendChild(tbl(["Section","Name","Attempts","Best","Latest"],ks.map(k=>{const l=g[k];return[l[0].section,l[0].name,l.length,Math.max(...l.map(x=>x.score))+" / "+l[0].max,l[l.length-1].score]})));
+  $("#tb").appendChild(tbl(["Section","Name","Score","When"],rows.map(r=>[r.section,r.name,r.score+" / "+r.max,new Date(r.at).toLocaleString()])));}
+ catch(e){$("#tm").textContent="Couldn’t load scores. Check your internet and the ENDPOINT link, then log in again."}}
 addEventListener("hashchange",()=>{step=-1;render()});step=-1;render();
 </script>
 </body>

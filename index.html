@@ -42,7 +42,7 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--bd
 <script>
 const $=(s,r=document)=>r.querySelector(s),sh=a=>[...a].sort(()=>Math.random()-.5);
 const norm=s=>(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-const ENDPOINT="https://script.google.com/macros/s/AKfycbwz5WADGnDsTZzw7DytsgXCpOp5nGXIvMVNtBRY2nnwmqibhqcmL6Ncw6U9b_GTJG6BQg/exec";
+const ENDPOINT="https://script.google.com/macros/s/AKfycbxTugoPilrCJEywwth_GbLGTC1nfL0UrMYD4DlDeJ6qoB5WZB0C2BtlbRJ8O4EZKRee/exec";
 let S={},P={},step=0,TU=false,TC=null;
 const ch=(v,t,k)=>`<span class="chip" draggable="true" data-v="${v}"${k?` data-key="${k}" data-kind="chip"`:""}>${t}</span>`;
 const pool=a=>`<div class="pool">${sh(a).join("")}</div>`;
